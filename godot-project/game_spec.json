@@ -1,0 +1,43 @@
+{
+  "game": {
+    "name": "Influencer Quest: Brand Builder",
+    "type": "2D",
+    "genre": "adventure",
+    "description": "A top-down adventure where the player grows a personal brand by collecting sponsors, avoiding fake followers, and unlocking content powers to reach Mega Influencer status."
+  },
+  "settings": {
+    "window": {"width": 1024, "height": 768},
+    "physics": {"gravity": 0}
+  },
+  "player": {
+    "name": "Influencer",
+    "health": 100,
+    "speed": 250,
+    "abilities": ["move", "collect", "use_content_power"]
+  },
+  "entities": {
+    "collectibles": [
+      {"name": "Sponsor", "value": 50, "credibility": 10},
+      {"name": "ContentPower", "type": "power_up", "effect": "speed_boost"}
+    ],
+    "hazards": [
+      {"name": "FakeFollower", "damage": 20, "credibility_loss": 15}
+    ]
+  },
+  "levels": [
+    {
+      "name": "Social Media Platform",
+      "theme": "digital",
+      "goal_credibility": 500
+    }
+  ],
+  "logic": {
+    "winCondition": "reach_mega_influencer_status",
+    "loseCondition": "credibility_zero",
+    "scoring": {
+      "pointsPerSponsor": 50,
+      "credibilityPerSponsor": 10,
+      "credibilityPerFakeFollower": -15
+    }
+  }
+}

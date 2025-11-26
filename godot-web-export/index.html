@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Influencer Quest: Brand Builder - Preview</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #2a0845, #1a0525);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: white;
+        }
+        
+        .game-container {
+            text-align: center;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        canvas {
+            border: 3px solid #4a90e2;
+            border-radius: 10px;
+            background: #1a0525;
+            display: block;
+            margin: 20px auto;
+        }
+        
+        h1 {
+            color: #4a90e2;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            margin-bottom: 10px;
+        }
+        
+        .controls {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        .controls h3 {
+            color: #4a90e2;
+            margin-top: 0;
+        }
+        
+        .controls p {
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        
+        .game-info {
+            display: flex;
+            justify-content: space-around;
+            margin: 10px 0;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        .credibility {
+            color: #4CAF50;
+        }
+        
+        .score {
+            color: #FFC107;
+        }
+        
+        .power {
+            color: #FF9800;
+        }
+        
+        .message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+            z-index: 1000;
+        }
+        
+        .message h2 {
+            color: #4a90e2;
+            margin-top: 0;
+        }
+        
+        .message button {
+            background: #4a90e2;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        .message button:hover {
+            background: #357abd;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>📱 Influencer Quest: Brand Builder 📱</h1>
+        <div class="game-info">
+            <div class="credibility">Credibility: <span id="credibility">100</span>/500</div>
+            <div class="score">Score: <span id="score">0</span></div>
+            <div class="power">Power: <span id="power">None</span></div>
+        </div>
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div class="controls">
+            <h3>🎮 How to Play</h3>
+            <p><strong>W/A/S/D or Arrow Keys:</strong> Move your influencer</p>
+            <p><strong>Spacebar:</strong> Use Content Power (when available)</p>
+            <p><strong>Objective:</strong> Collect green sponsors (+10 credibility, +50 score)</p>
+            <p><strong>Avoid:</strong> Red fake followers (-15 credibility)</p>
+            <p><strong>Power-ups:</strong> Yellow content powers give speed boost!</p>
+            <p><strong>Goal:</strong> Reach 500 credibility to become a Mega Influencer!</p>
+        </div>
+    </div>
+    
+    <div id="gameMessage" class="message">
+        <h2 id="messageTitle">Game Over</h2>
+        <p id="messageText">Your final score: 0</p>
+        <button onclick="restartGame()">Restart</button>
+        <button onclick="closeGame()">Close</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Game state
+        let gameState = {
+            player: {
+                x: 400,
+                y: 300,
+                radius: 20,
+                speed: 4,
+                boostedSpeed: 6,
+                color: '#33CCFF'
+            },
+            credibility: 100,
+            score: 0,
+            maxCredibility: 500,
+            hasSpeedBoost: false,
+            speedBoostTimer: 0,
+            speedBoostDuration: 300, // frames
+            sponsors: [],
+            fakeFollowers: [],
+            contentPowers: [],
+            particles: [],
+            gameOver: false,
+            victory: false
+        };
+        
+        // Input handling
+        const keys = {};
+        
+        document.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+        
+        // Initialize game entities
+        function initGame() {
+            // Create sponsors
+            gameState.sponsors = [];
+            for (let i = 0; i < 8; i++) {
+                gameState.sponsors.push({
+                    x: Math.random() * (canvas.width - 60) + 30,
+                    y: Math.random() * (canvas.height - 60) + 30,
+                    radius: 15,
+                    color: '#4CAF50',
+                    collected: false,
+                    floatOffset: Math.random() * Math.PI * 2
+                });
+            }
+            
+            // Create fake followers
+            gameState.fakeFollowers = [];
+            for (let i = 0; i < 6; i++) {
+                gameState.fakeFollowers.push({
+                    x: Math.random() * (canvas.width - 60) + 30,
+                    y: Math.random() * (canvas.height - 60) + 30,
+                    radius: 18,
+                    color: '#FF3333',
+                    speed: 1.5,
+                    direction: Math.random() * Math.PI * 2,
+                    changeDirectionTimer: 0
+                });
+            }
+            
+            // Create content powers
+            gameState.contentPowers = [];
+            for (let i = 0; i < 3; i++) {
+                gameState.contentPowers.push({
+                    x: Math.random() * (canvas.width - 60) + 30,
+                    y: Math.random() * (canvas.height - 60) + 30,
+                    radius: 20,
+                    color: '#FFD700',
+                    collected: false,
+                    pulseOffset: Math.random() * Math.PI * 2
+                });
+            }
+        }
+        
+        // Create particle effect
+        function createParticles(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                gameState.particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    radius: Math.random() * 4 + 2,
+                    color: color,
+                    life: 30
+                });
+            }
+        }
+        
+        // Update game logic
+        function update() {
+            if (gameState.gameOver || gameState.victory) return;
+            
+            const player = gameState.player;
+            
+            // Handle player movement
+            let dx = 0, dy = 0;
+            if (keys['w'] || keys['arrowup']) dy = -1;
+            if (keys['s'] || keys['arrowdown']) dy = 1;
+            if (keys['a'] || keys['arrowleft']) dx = -1;
+            if (keys['d'] || keys['arrowright']) dx = 1;
+            
+            // Normalize diagonal movement
+            if (dx !== 0 && dy !== 0) {
+                dx *= 0.707;
+                dy *= 0.707;
+            }
+            
+            // Apply speed
+            const currentSpeed = gameState.hasSpeedBoost ? player.boostedSpeed : player.speed;
+            player.x += dx * currentSpeed;
+            player.y += dy * currentSpeed;
+            
+            // Keep player in bounds
+            player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+            player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+            
+            // Update speed boost timer
+            if (gameState.hasSpeedBoost) {
+                gameState.speedBoostTimer--;
+                if (gameState.speedBoostTimer <= 0) {
+                    gameState.hasSpeedBoost = false;
+                }
+            }
+            
+            // Check sponsor collection
+            gameState.sponsors.forEach(sponsor => {
+                if (!sponsor.collected) {
+                    const dist = Math.hypot(player.x - sponsor.x, player.y - sponsor.y);
+                    if (dist < player.radius + sponsor.radius) {
+                        sponsor.collected = true;
+                        gameState.score += 50;
+                        gameState.credibility = Math.min(gameState.maxCredibility, gameState.credibility + 10);
+                        createParticles(sponsor.x, sponsor.y, sponsor.color, 15);
+                    }
+                }
+            });
+            
+            // Check fake follower collision
+            gameState.fakeFollowers.forEach(follower => {
+                const dist = Math.hypot(player.x - follower.x, player.y - follower.y);
+                if (dist < player.radius + follower.radius) {
+                    gameState.credibility = Math.max(0, gameState.credibility - 15);
+                    createParticles(player.x, player.y, follower.color, 20);
+                    // Remove the follower after collision
+                    const index = gameState.fakeFollowers.indexOf(follower);
+                    gameState.fakeFollowers.splice(index, 1);
+                }
+            });
+            
+            // Check content power collection
+            gameState.contentPowers.forEach(power => {
+                if (!power.collected) {
+                    const dist = Math.hypot(player.x - power.x, player.y - power.y);
+                    if (dist < player.radius + power.radius) {
+                        power.collected = true;
+                        gameState.hasSpeedBoost = true;
+                        gameState.speedBoostTimer = gameState.speedBoostDuration;
+                        createParticles(power.x, power.y, power.color, 20);
+                    }
+                }
+            });
+            
+            // Update fake followers
+            gameState.fakeFollowers.forEach(follower => {
+                follower.changeDirectionTimer--;
+                if (follower.changeDirectionTimer <= 0) {
+                    follower.direction = Math.random() * Math.PI * 2;
+                    follower.changeDirectionTimer = Math.random() * 120 + 60;
+                }
+                
+                follower.x += Math.cos(follower.direction) * follower.speed;
+                follower.y += Math.sin(follower.direction) * follower.speed;
+                
+                // Bounce off walls
+                if (follower.x < follower.radius || follower.x > canvas.width - follower.radius) {
+                    follower.direction = Math.PI - follower.direction;
+                    follower.x = Math.max(follower.radius, Math.min(canvas.width - follower.radius, follower.x));
+                }
+                if (follower.y < follower.radius || follower.y > canvas.height - follower.radius) {
+                    follower.direction = -follower.direction;
+                    follower.y = Math.max(follower.radius, Math.min(canvas.height - follower.radius, follower.y));
+                }
+            });
+            
+            // Update particles
+            gameState.particles = gameState.particles.filter(particle => {
+                particle.x += particle.vx;
+                particle.y += particle.vy;
+                particle.vx *= 0.95;
+                particle.vy *= 0.95;
+                particle.life--;
+                return particle.life > 0;
+            });
+            
+            // Check win/lose conditions
+            if (gameState.credibility >= gameState.maxCredibility) {
+                gameState.victory = true;
+                showMessage("MEGA INFLUENCER ACHIEVED!", `Final Score: ${gameState.score}`);
+            } else if (gameState.credibility <= 0) {
+                gameState.gameOver = true;
+                showMessage("Brand Reputation Destroyed!", `Final Score: ${gameState.score}`);
+            }
+            
+            // Update UI
+            updateUI();
+        }
+        
+        // Render game
+        function render() {
+            // Clear canvas
+            ctx.fillStyle = '#1a0525';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw grid pattern
+            ctx.strokeStyle = 'rgba(74, 144, 226, 0.1)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < canvas.width; x += 50) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += 50) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+            
+            // Draw sponsors
+            gameState.sponsors.forEach(sponsor => {
+                if (!sponsor.collected) {
+                    const floatY = Math.sin(Date.now() / 500 + sponsor.floatOffset) * 5;
+                    ctx.fillStyle = sponsor.color;
+                    ctx.beginPath();
+                    ctx.arc(sponsor.x, sponsor.y + floatY, sponsor.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Draw sponsor symbol
+                    ctx.fillStyle = 'white';
+                    ctx.font = 'bold 16px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('$', sponsor.x, sponsor.y + floatY);
+                }
+            });
+            
+            // Draw fake followers
+            gameState.fakeFollowers.forEach(follower => {
+                ctx.fillStyle = follower.color;
+                ctx.beginPath();
+                ctx.arc(follower.x, follower.y, follower.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Draw fake symbol
+                ctx.fillStyle = 'white';
+                ctx.font = 'bold 14px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('X', follower.x, follower.y);
+            });
+            
+            // Draw content powers
+            gameState.contentPowers.forEach(power => {
+                if (!power.collected) {
+                    const pulseScale = 1 + Math.sin(Date.now() / 300 + power.pulseOffset) * 0.2;
+                    ctx.fillStyle = power.color;
+                    ctx.beginPath();
+                    ctx.arc(power.x, power.y, power.radius * pulseScale, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Draw power symbol
+                    ctx.fillStyle = 'white';
+                    ctx.font = 'bold 18px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('⚡', power.x, power.y);
+                }
+            });
+            
+            // Draw particles
+            gameState.particles.forEach(particle => {
+                ctx.globalAlpha = particle.life / 30;
+                ctx.fillStyle = particle.color;
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+            
+            // Draw player
+            const player = gameState.player;
+            ctx.fillStyle = gameState.hasSpeedBoost ? '#FFD700' : player.color;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Draw player symbol
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 20px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('📱', player.x, player.y);
+        }
+        
+        // Update UI elements
+        function updateUI() {
+            document.getElementById('credibility').textContent = gameState.credibility;
+            document.getElementById('score').textContent = gameState.score;
+            document.getElementById('power').textContent = gameState.hasSpeedBoost ? 
+                `SPEED (${Math.ceil(gameState.speedBoostTimer / 60)}s)` : 'None';
+        }
+        
+        // Show game over/victory message
+        function showMessage(title, text) {
+            document.getElementById('messageTitle').textContent = title;
+            document.getElementById('messageText').textContent = text;
+            document.getElementById('gameMessage').style.display = 'block';
+        }
+        
+        // Restart game
+        function restartGame() {
+            gameState.credibility = 100;
+            gameState.score = 0;
+            gameState.hasSpeedBoost = false;
+            gameState.speedBoostTimer = 0;
+            gameState.gameOver = false;
+            gameState.victory = false;
+            gameState.particles = [];
+            document.getElementById('gameMessage').style.display = 'none';
+            initGame();
+        }
+        
+        // Close game
+        function closeGame() {
+            document.getElementById('gameMessage').style.display = 'none';
+            alert('Game closed! In the full Godot version, this would quit the application.');
+        }
+        
+        // Game loop
+        function gameLoop() {
+            update();
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Initialize and start game
+        initGame();
+        gameLoop();
+    </script>
+</body>
+</html>
